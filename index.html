@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TUVN - Panel de Instrumentación Profesional</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --metal-blue: linear-gradient(145deg, #1e3a8a, #3b82f6, #1e3a8a);
+            --metal-red: linear-gradient(145deg, #7f1d1d, #ef4444, #7f1d1d);
+        }
+        body { font-family: 'Roboto', sans-serif; background-color: #0f172a; color: #f8fafc; }
+        .tech-font { font-family: 'Orbitron', sans-serif; }
+        
+        .metal-card-blue {
+            background: var(--metal-blue);
+            box-shadow: inset 0 0 10px rgba(255,255,255,0.2), 5px 5px 15px rgba(0,0,0,0.5);
+            border: 1px solid #3b82f6;
+        }
+        .metal-card-red {
+            background: var(--metal-red);
+            box-shadow: inset 0 0 10px rgba(255,255,255,0.2), 5px 5px 15px rgba(0,0,0,0.5);
+            border: 1px solid #ef4444;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(4px);
+            border-radius: 8px;
+        }
+        canvas { max-height: 120px !important; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <header class="metal-card-blue border-b-4 border-red-600 shadow-2xl">
+        <div class="container mx-auto px-6 py-4 flex flex-col md:flex-row justify-between items-center">
+            <div class="flex items-center gap-4">
+                <div class="bg-slate-900 p-2 rounded-lg border border-blue-400">
+                    <i data-lucide="cpu" class="w-10 h-10 text-blue-400"></i>
+                </div>
+                <div>
+                    <h1 class="text-3xl font-bold tracking-tighter tech-font text-white">SISTEMA TUVN</h1>
+                    <p class="text-xs text-blue-100 font-bold tracking-[0.2em]">AUTOMATIZACIÓN E INSTRUMENTACIÓN</p>
+                </div>
+            </div>
+
+            <div class="mt-4 md:mt-0 flex items-center gap-4 bg-black/40 p-3 rounded-xl border border-white/10">
+                <div class="text-right">
+                    <p id="dateDisplay" class="text-[10px] uppercase opacity-70"></p>
+                    <p id="timeDisplay" class="text-xl font-bold tech-font text-red-400">00:00:00</p>
+                </div>
+                <div class="h-10 w-[2px] bg-white/20"></div>
+                <div class="flex items-center gap-2">
+                    <div id="staticDot" class="h-3 w-3 rounded-full bg-red-600 shadow-[0_0_10px_#ef4444]"></div>
+                    <span id="statusText" class="text-xs font-bold tech-font text-red-500 uppercase">Offline</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="bg-slate-900/80 border-b border-blue-500/30 px-6 py-2">
+        <div class="container mx-auto flex justify-between items-center text-[11px] uppercase tracking-widest text-blue-300">
+            <div class="flex gap-4">
+                <span class="flex items-center gap-1"><i data-lucide="code-2" class="w-3 h-3"></i> Desarrolladores:</span>
+                <span class="text-white font-bold">Pilco, Velasco, Toro</span>
+            </div>
+            <span class="hidden md:block">ESP32 Bluetooth Terminal v2.0</span>
+        </div>
+    </div>
+
+    <main class="flex-grow container mx-auto px-4 py-8">
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <script>
+                const sensors = [
+                    { id: 1, label: 'ANGAR 1', color: 'blue' },
+                    { id: 2, label: 'ANGAR 2', color: 'red' },
+                    { id: 3, label: 'ANGAR 3', color: 'blue' },
+                    { id: 4, label: 'ANGAR 4', color: 'red' }
+                ];
+
+                sensors.forEach(s => {
+                    document.write(`
+                        <div class="metal-card-${s.color} rounded-2xl p-[2px]">
+                            <div class="bg-slate-900/40 rounded-2xl p-4 flex flex-col h-full">
+                                <div class="flex justify-between items-center mb-4">
+                                    <span class="tech-font text-xs font-bold text-white/80">${s.label}</span>
+                                    <i data-lucide="thermometer" class="w-4 h-4 text-white/50"></i>
+                                </div>
+                                <div class="text-center py-2">
+                                    <span id="val${s.id}" class="text-5xl font-black tech-font text-white">--</span>
+                                    <span class="text-xl text-blue-300">°C</span>
+                                </div>
+                                <div class="mt-4 glass-panel p-2 border border-white/5">
+                                    <canvas id="chart${s.id}"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    `);
+                });
+            </script>
+        </div>
+
+        <div class="mt-12 flex flex-col items-center">
+            <button id="connectBtn" onclick="toggleConnection()" class="group relative px-12 py-4 bg-slate-900 text-white rounded-full overflow-hidden transition-all hover:scale-105 active:scale-95 border border-blue-500/50">
+                <div class="absolute inset-0 bg-blue-600/20 group-hover:bg-blue-600/40 transition-colors"></div>
+                <div class="relative flex items-center gap-3 tech-font font-bold">
+                    <i data-lucide="bluetooth" class="w-5 h-5"></i>
+                    <span>INICIAR VINCULACIÓN</span>
+                </div>
+            </button>
+            <p class="mt-4 text-[10px] text-slate-500 tech-font uppercase tracking-widest text-center">Protocolo de seguridad OneWire DS18B20 habilitado</p>
+        </div>
+    </main>
+
+    <footer class="bg-black py-4 text-center border-t border-white/10">
+        <p class="text-[10px] text-slate-500 tracking-[0.3em]">© 2026 IST VIDA NUEVA - DIVISIÓN DE INGENIERÍA</p>
+    </footer>
+
+    <script>
+        lucide.createIcons();
+
+        // --- RELOJ ACTUALIZADO ---
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('dateDisplay').textContent = now.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+            document.getElementById('timeDisplay').textContent = now.toLocaleTimeString('es-ES', { hour12: false });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // --- LÓGICA DE GRÁFICOS (OSCILOSCOPIO) ---
+        const charts = {};
+        function initCharts() {
+            sensors.forEach(s => {
+                const ctx = document.getElementById(`chart${s.id}`).getContext('2d');
+                charts[s.id] = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: Array(20).fill(''),
+                        datasets: [{
+                            data: Array(20).fill(null),
+                            borderColor: s.color === 'blue' ? '#3b82f6' : '#ef4444',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            tension: 0.4,
+                            fill: true,
+                            backgroundColor: s.color === 'blue' ? 'rgba(59, 130, 246, 0.1)' : 'rgba(239, 68, 68, 0.1)'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: { display: false },
+                            y: { 
+                                grid: { color: 'rgba(255,255,255,0.05)' },
+                                ticks: { color: 'rgba(255,255,255,0.3)', font: { size: 8 } }
+                            }
+                        }
+                    }
+                });
+            });
+        }
+        initCharts();
+
+        function updateChartData(id, value) {
+            const chart = charts[id];
+            chart.data.datasets[0].data.push(value);
+            chart.data.datasets[0].data.shift();
+            chart.update('none');
+        }
+
+        // --- BLUETOOTH CORE (Manteniendo tu lógica original) ---
+        const serviceUuid = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+        const characteristicUuid = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+        let bluetoothDevice;
+
+        async function toggleConnection() {
+            if (bluetoothDevice && bluetoothDevice.gatt.connected) {
+                bluetoothDevice.gatt.disconnect();
+            } else {
+                try {
+                    document.getElementById('connectBtn').innerText = "BUSCANDO...";
+                    bluetoothDevice = await navigator.bluetooth.requestDevice({
+                        filters: [{ name: 'TUVN_Termometros' }],
+                        optionalServices: [serviceUuid]
+                    });
+                    const server = await bluetoothDevice.gatt.connect();
+                    const service = await server.getPrimaryService(serviceUuid);
+                    const char = await service.getCharacteristic(characteristicUuid);
+                    
+                    await char.startNotifications();
+                    char.addEventListener('characteristicvaluechanged', (e) => {
+                        const decoder = new TextDecoder('utf-8');
+                        const data = JSON.parse(decoder.decode(e.target.value));
+                        
+                        // Actualizar UI y Gráficos
+                        [1,2,3,4].forEach(i => {
+                            const val = data[`s${i}`];
+                            if(val !== undefined) {
+                                document.getElementById(`val${i}`).innerText = val.toFixed(1);
+                                updateChartData(i, val);
+                            }
+                        });
+                        
+                        // Feedback visual de recepción
+                        document.getElementById('staticDot').classList.add('animate-pulse');
+                    });
+                    
+                    updateUI(true);
+                } catch (err) {
+                    console.error(err);
+                    updateUI(false);
+                }
+            }
+        }
+
+        function updateUI(connected) {
+            const btn = document.getElementById('connectBtn');
+            const status = document.getElementById('statusText');
+            const dot = document.getElementById('staticDot');
+            
+            if(connected) {
+                btn.innerHTML = 'DESCONECTAR';
+                status.innerText = "ONLINE";
+                status.className = "text-xs font-bold tech-font text-emerald-400 uppercase";
+                dot.className = "h-3 w-3 rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981]";
+            } else {
+                btn.innerHTML = 'INICIAR VINCULACIÓN';
+                status.innerText = "OFFLINE";
+                status.className = "text-xs font-bold tech-font text-red-500 uppercase";
+                dot.className = "h-3 w-3 rounded-full bg-red-600 shadow-[0_0_10px_#ef4444]";
+                [1,2,3,4].forEach(i => document.getElementById(`val${i}`).innerText = "--");
+            }
+        }
+    </script>
+</body>
+</html>
