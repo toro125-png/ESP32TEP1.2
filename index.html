@@ -1,245 +1,1734 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TUVN - Panel de Instrumentación Profesional</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
-    
-    <style>
-        :root {
-            --metal-blue: linear-gradient(145deg, #1e3a8a, #3b82f6, #1e3a8a);
-            --metal-red: linear-gradient(145deg, #7f1d1d, #ef4444, #7f1d1d);
-        }
-        body { font-family: 'Roboto', sans-serif; background-color: #0f172a; color: #f8fafc; }
-        .tech-font { font-family: 'Orbitron', sans-serif; }
-        
-        .metal-card-blue {
-            background: var(--metal-blue);
-            box-shadow: inset 0 0 10px rgba(255,255,255,0.2), 5px 5px 15px rgba(0,0,0,0.5);
-            border: 1px solid #3b82f6;
-        }
-        .metal-card-red {
-            background: var(--metal-red);
-            box-shadow: inset 0 0 10px rgba(255,255,255,0.2), 5px 5px 15px rgba(0,0,0,0.5);
-            border: 1px solid #ef4444;
-        }
-        .glass-panel {
-            background: rgba(15, 23, 42, 0.8);
-            backdrop-filter: blur(4px);
-            border-radius: 8px;
-        }
-        canvas { max-height: 120px !important; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS-ESP32 // Sistema de Interfaz Sensorial</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-dark: #07080d;
+      --bg-panel: rgba(14, 18, 30, 0.82);
+      --bg-card: rgba(20, 26, 44, 0.72);
+      --cyan: #00f3ff;
+      --magenta: #ff00ff;
+      --green: #00ff88;
+      --green-dim: rgba(0, 255, 136, 0.15);
+      --red: #ff2a55;
+      --red-dim: rgba(255, 42, 85, 0.18);
+      --yellow: #ffe600;
+      --text-main: #e2e8f0;
+      --text-muted: #7f8ea3;
+      --border-glow: 0 0 18px rgba(0, 243, 255, 0.25);
+      --font-display: 'Orbitron', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(0, 243, 255, 0.06) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(255, 0, 255, 0.06) 0%, transparent 40%),
+        linear-gradient(rgba(0, 243, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 35px 35px, 35px 35px;
+    }
+
+    /* ================= ENCABEZADO ================= */
+    header {
+      padding: 1.2rem 2rem;
+      border-bottom: 1px solid rgba(0, 243, 255, 0.25);
+      background: rgba(7, 8, 13, 0.88);
+      backdrop-filter: blur(10px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      box-shadow: 0 4px 25px rgba(0, 0, 0, 0.6);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .brand-title h1 {
+      font-family: var(--font-display);
+      font-size: clamp(1.1rem, 2.5vw, 1.65rem);
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #fff;
+      text-shadow: 0 0 10px rgba(0, 243, 255, 0.6);
+    }
+
+    .brand-title h1 span {
+      color: var(--cyan);
+    }
+
+    .brand-subtitle {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      letter-spacing: 1.5px;
+      margin-top: 4px;
+    }
+
+    .connection-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      border: 1px solid var(--red);
+      background: var(--red-dim);
+      color: var(--red);
+      box-shadow: 0 0 12px rgba(255, 42, 85, 0.25);
+      transition: all 0.3s ease;
+    }
+
+    .connection-status.connected {
+      border-color: var(--green);
+      background: var(--green-dim);
+      color: var(--green);
+      box-shadow: 0 0 12px rgba(0, 255, 136, 0.25);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: currentColor;
+      box-shadow: 0 0 8px currentColor;
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    /* ================= CONTENEDOR CENTRAL ================= */
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1.5rem 1.5rem 5.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .view {
+      display: none;
+      animation: fadeSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hub-panel {
+      background: var(--bg-panel);
+      border: 1px solid rgba(0, 243, 255, 0.3);
+      border-radius: 12px;
+      padding: 2rem;
+      box-shadow: var(--border-glow), inset 0 0 30px rgba(0, 243, 255, 0.04);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hub-panel::before, .hub-panel::after {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border-color: var(--cyan);
+      border-style: solid;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .hub-panel::before {
+      top: -1px; left: -1px;
+      border-width: 3px 0 0 3px;
+      border-top-left-radius: 12px;
+    }
+    .hub-panel::after {
+      bottom: -1px; right: -1px;
+      border-width: 0 3px 3px 0;
+      border-bottom-right-radius: 12px;
+    }
+
+    .hub-header {
+      text-align: center;
+      margin-bottom: 1.5rem;
+      position: relative;
+      z-index: 2;
+    }
+
+    .hub-header h2 {
+      font-family: var(--font-display);
+      font-size: 1.3rem;
+      color: var(--cyan);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .hub-header p {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      margin-top: 0.45rem;
+    }
+
+    /* ================= CUERPO COMPLETO FLOTANTE + ZOOM ================= */
+    .home-stage {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 2rem;
+      align-items: center;
+    }
+
+    @media (max-width: 920px) {
+      .home-stage {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .holo-void-container {
+      position: relative;
+      height: 430px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      background: radial-gradient(circle at center, rgba(0, 243, 255, 0.09) 0%, rgba(7, 8, 13, 0.2) 65%, transparent 100%);
+      overflow: hidden;
+    }
+
+    .holo-void-shadow {
+      position: absolute;
+      bottom: 18px;
+      width: 120px;
+      height: 16px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(0, 243, 255, 0.38) 0%, transparent 72%);
+      animation: shadowFloat 4s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .full-body-wrapper {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1), filter 0.5s ease;
+      transform-origin: center center;
+    }
+
+    .full-body-svg {
+      height: 390px;
+      width: auto;
+      animation: bodyFloat 4s ease-in-out infinite;
+      filter: drop-shadow(0 0 10px rgba(0, 243, 255, 0.32));
+    }
+
+    @keyframes bodyFloat {
+      0%, 100% { transform: translateY(-7px); }
+      50% { transform: translateY(7px); }
+    }
+
+    @keyframes shadowFloat {
+      0%, 100% { transform: scale(0.88); opacity: 0.45; }
+      50% { transform: scale(1.12); opacity: 0.85; }
+    }
+
+    .poly-mesh polygon {
+      fill: rgba(200, 225, 245, 0.07);
+      stroke: rgba(0, 243, 255, 0.48);
+      stroke-width: 0.9;
+      stroke-linejoin: round;
+      transition: fill 0.3s ease, stroke 0.3s ease;
+    }
+
+    .poly-mesh polygon.shade-dark {
+      fill: rgba(110, 145, 175, 0.16);
+    }
+
+    .poly-mesh polygon.shade-light {
+      fill: rgba(235, 248, 255, 0.13);
+    }
+
+    .poly-mesh circle.vertex-node {
+      fill: #cbd5e1;
+      opacity: 0.75;
+    }
+
+    .poly-mesh circle.vertex-node.major {
+      fill: var(--cyan);
+      opacity: 0.95;
+    }
+
+    .body-part-group {
+      transition: all 0.3s ease;
+    }
+
+    .body-part-group.highlighted polygon {
+      stroke: var(--cyan);
+      stroke-width: 1.4;
+      fill: rgba(0, 243, 255, 0.22);
+    }
+
+    .zones-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.15rem;
+    }
+
+    @media (max-width: 540px) {
+      .zones-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .zone-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(0, 243, 255, 0.25);
+      border-radius: 8px;
+      padding: 1.5rem 1.1rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.85rem;
+      position: relative;
+      transition: all 0.25s ease;
+      clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    }
+
+    .zone-card:hover {
+      border-color: var(--cyan);
+      background: rgba(0, 243, 255, 0.12);
+      transform: translateY(-4px);
+      box-shadow: 0 0 24px rgba(0, 243, 255, 0.35);
+    }
+
+    .zone-code {
+      position: absolute;
+      top: 10px;
+      right: 14px;
+      font-size: 0.7rem;
+      color: var(--magenta);
+      letter-spacing: 1px;
+      font-weight: 700;
+    }
+
+    .zone-icon {
+      width: 50px;
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: rgba(0, 243, 255, 0.08);
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      color: var(--cyan);
+      transition: all 0.25s ease;
+    }
+
+    .zone-card:hover .zone-icon {
+      background: var(--cyan);
+      color: var(--bg-dark);
+      box-shadow: 0 0 16px var(--cyan);
+    }
+
+    .zone-title {
+      font-family: var(--font-display);
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      color: #fff;
+    }
+
+    /* ================= SUBPANTALLA DE ZONA ================= */
+    .zone-workspace {
+      background: var(--bg-panel);
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      border-radius: 12px;
+      padding: 1.75rem;
+      box-shadow: var(--border-glow);
+    }
+
+    .zone-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      padding-bottom: 1.1rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid rgba(0, 243, 255, 0.2);
+    }
+
+    .zone-topbar h2 {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      letter-spacing: 2px;
+      color: #fff;
+    }
+
+    .zone-topbar h2 span {
+      color: var(--magenta);
+    }
+
+    .zone-content-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 1.5rem;
+      align-items: stretch;
+    }
+
+    @media (max-width: 900px) {
+      .zone-content-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .anatomy-card {
+      background: rgba(8, 12, 22, 0.85);
+      border: 1px solid rgba(0, 243, 255, 0.28);
+      border-radius: 10px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .card-tag {
+      align-self: flex-start;
+      font-size: 0.72rem;
+      color: var(--cyan);
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    .isolated-part-stage {
+      width: 100%;
+      height: 310px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(0, 243, 255, 0.08) 0%, transparent 72%);
+    }
+
+    .isolated-part-stage svg {
+      width: 100%;
+      height: 100%;
+      max-height: 295px;
+      filter: drop-shadow(0 0 10px rgba(0, 243, 255, 0.25));
+    }
+
+    .electrode-ring {
+      fill: none;
+      stroke-width: 1.5;
+      animation: electrodePing 2s infinite ease-out;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    @keyframes electrodePing {
+      0% { transform: scale(0.8); opacity: 0.95; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    .electrode-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      fill: #ffffff;
+    }
+
+    .electrodes-legend {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+      margin-top: 0.75rem;
+      padding-top: 0.85rem;
+      border-top: 1px dashed rgba(0, 243, 255, 0.22);
+    }
+
+    .electrode-item {
+      background: rgba(15, 22, 38, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 0.55rem 0.6rem;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .electrode-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .dot-indicator {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot-green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot-red { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .dot-yellow { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+
+    .electrode-pos-text {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    /* ================= HOJA DE ENCEFALOGRAFÍA (DATOS REALES ESP32) ================= */
+    .eeg-card {
+      background: rgba(8, 12, 22, 0.88);
+      border: 1px solid rgba(0, 243, 255, 0.28);
+      border-radius: 10px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.85rem;
+    }
+
+    .eeg-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .eeg-title-group h3 {
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      color: var(--cyan);
+      letter-spacing: 1.2px;
+    }
+
+    .eeg-title-group span {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .feed-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: rgba(5, 10, 18, 0.9);
+      border: 1px solid rgba(0, 243, 255, 0.2);
+      padding: 0.45rem 0.75rem;
+      border-radius: 6px;
+    }
+
+    .feed-bar label {
+      font-size: 0.7rem;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .feed-bar input {
+      background: #070b14;
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 0.28rem 0.55rem;
+      border-radius: 4px;
+      width: 165px;
+      outline: none;
+    }
+
+    .feed-bar input:focus {
+      border-color: var(--magenta);
+    }
+
+    .btn-mini {
+      background: rgba(0, 243, 255, 0.1);
+      border: 1px solid rgba(0, 243, 255, 0.45);
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 0.32rem 0.7rem;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-mini:hover {
+      background: var(--cyan);
+      color: var(--bg-dark);
+    }
+
+    .eeg-paper-frame {
+      position: relative;
+      width: 100%;
+      height: 270px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      background: #050a12;
+      box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.85);
+    }
+
+    #eegCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .eeg-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.65rem;
+    }
+
+    .metric-box {
+      background: rgba(15, 22, 38, 0.85);
+      border: 1px solid rgba(0, 243, 255, 0.16);
+      border-radius: 6px;
+      padding: 0.55rem 0.75rem;
+    }
+
+    .metric-label {
+      font-size: 0.66rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .metric-value {
+      font-family: var(--font-display);
+      font-size: 0.9rem;
+      color: #fff;
+      margin-top: 2px;
+    }
+
+    .btn-back {
+      background: transparent;
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 0.6rem 1.2rem;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-back:hover {
+      background: var(--cyan);
+      color: var(--bg-dark);
+      box-shadow: 0 0 15px rgba(0, 243, 255, 0.5);
+    }
+
+    /* ================= PIE DE PÁGINA ================= */
+    footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: rgba(7, 8, 13, 0.92);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid rgba(0, 243, 255, 0.2);
+      padding: 0.85rem 1.5rem;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 40;
+    }
+
+    .btn-config {
+      background: linear-gradient(90deg, rgba(0, 243, 255, 0.12), rgba(255, 0, 255, 0.12));
+      border: 1px solid var(--cyan);
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      padding: 0.65rem 1.5rem;
+      border-radius: 4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+      transition: all 0.25s ease;
+    }
+
+    .btn-config:hover {
+      background: var(--cyan);
+      color: var(--bg-dark);
+      box-shadow: 0 0 22px rgba(0, 243, 255, 0.6);
+    }
+
+    /* ================= MODAL ADAFRUIT IO ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 4, 8, 0.85);
+      backdrop-filter: blur(6px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 1rem;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #0c0f1a;
+      border: 1px solid var(--cyan);
+      border-radius: 10px;
+      width: 100%;
+      max-width: 440px;
+      padding: 1.75rem;
+      box-shadow: 0 0 35px rgba(0, 243, 255, 0.3);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid rgba(0, 243, 255, 0.2);
+    }
+
+    .modal-header h3 {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      color: var(--cyan);
+      letter-spacing: 1.5px;
+    }
+
+    .btn-close-modal {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.4rem;
+      cursor: pointer;
+    }
+
+    .btn-close-modal:hover {
+      color: var(--red);
+    }
+
+    .form-group {
+      margin-bottom: 1.1rem;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--text-main);
+      margin-bottom: 0.4rem;
+      letter-spacing: 0.8px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 0.75rem 0.9rem;
+      background: #06080f;
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      border-radius: 4px;
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .form-group input:focus {
+      border-color: var(--magenta);
+      box-shadow: 0 0 10px rgba(255, 0, 255, 0.25);
+    }
+
+    .modal-feedback {
+      font-size: 0.78rem;
+      margin-bottom: 1rem;
+      min-height: 1.1rem;
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 0.8rem;
+      background: var(--cyan);
+      color: var(--bg-dark);
+      border: none;
+      border-radius: 4px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 1.5px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-submit:hover {
+      background: #fff;
+      box-shadow: 0 0 20px var(--cyan);
+    }
+
+    .btn-submit:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body>
 
-    <header class="metal-card-blue border-b-4 border-red-600 shadow-2xl">
-        <div class="container mx-auto px-6 py-4 flex flex-col md:flex-row justify-between items-center">
-            <div class="flex items-center gap-4">
-                <div class="bg-slate-900 p-2 rounded-lg border border-blue-400">
-                    <i data-lucide="cpu" class="w-10 h-10 text-blue-400"></i>
-                </div>
-                <div>
-                    <h1 class="text-3xl font-bold tracking-tighter tech-font text-white">SISTEMA TUVN</h1>
-                    <p class="text-xs text-blue-100 font-bold tracking-[0.2em]">AUTOMATIZACIÓN E INSTRUMENTACIÓN</p>
-                </div>
-            </div>
-
-            <div class="mt-4 md:mt-0 flex items-center gap-4 bg-black/40 p-3 rounded-xl border border-white/10">
-                <div class="text-right">
-                    <p id="dateDisplay" class="text-[10px] uppercase opacity-70"></p>
-                    <p id="timeDisplay" class="text-xl font-bold tech-font text-red-400">00:00:00</p>
-                </div>
-                <div class="h-10 w-[2px] bg-white/20"></div>
-                <div class="flex items-center gap-2">
-                    <div id="staticDot" class="h-3 w-3 rounded-full bg-red-600 shadow-[0_0_10px_#ef4444]"></div>
-                    <span id="statusText" class="text-xs font-bold tech-font text-red-500 uppercase">Offline</span>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <div class="bg-slate-900/80 border-b border-blue-500/30 px-6 py-2">
-        <div class="container mx-auto flex justify-between items-center text-[11px] uppercase tracking-widest text-blue-300">
-            <div class="flex gap-4">
-                <span class="flex items-center gap-1"><i data-lucide="code-2" class="w-3 h-3"></i> Desarrolladores:</span>
-                <span class="text-white font-bold">Pilco, Velasco, Toro</span>
-            </div>
-            <span class="hidden md:block">ESP32 Bluetooth Terminal v2.0</span>
-        </div>
+  <!-- ================= ENCABEZADO ================= -->
+  <header>
+    <div class="brand-title">
+      <h1>SISTEMA DE INTERFAZ SENSORIAL <span>// NEXUS</span></h1>
+      <span class="brand-subtitle">PLATAFORMA DE MONITOREO Y CONTROL CORPORAL // ESP32</span>
     </div>
 
-    <main class="flex-grow container mx-auto px-4 py-8">
-        
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <script>
-                const sensors = [
-                    { id: 1, label: 'ANGAR 1', color: 'blue' },
-                    { id: 2, label: 'ANGAR 2', color: 'red' },
-                    { id: 3, label: 'ANGAR 3', color: 'blue' },
-                    { id: 4, label: 'ANGAR 4', color: 'red' }
-                ];
+    <div id="connectionBadge" class="connection-status">
+      <span class="status-dot"></span>
+      <span id="connectionText">DESCONECTADO</span>
+    </div>
+  </header>
 
-                sensors.forEach(s => {
-                    document.write(`
-                        <div class="metal-card-${s.color} rounded-2xl p-[2px]">
-                            <div class="bg-slate-900/40 rounded-2xl p-4 flex flex-col h-full">
-                                <div class="flex justify-between items-center mb-4">
-                                    <span class="tech-font text-xs font-bold text-white/80">${s.label}</span>
-                                    <i data-lucide="thermometer" class="w-4 h-4 text-white/50"></i>
-                                </div>
-                                <div class="text-center py-2">
-                                    <span id="val${s.id}" class="text-5xl font-black tech-font text-white">--</span>
-                                    <span class="text-xl text-blue-300">°C</span>
-                                </div>
-                                <div class="mt-4 glass-panel p-2 border border-white/5">
-                                    <canvas id="chart${s.id}"></canvas>
-                                </div>
-                            </div>
-                        </div>
-                    `);
-                });
-            </script>
+  <!-- ================= PANTALLA PRINCIPAL (INICIO) ================= -->
+  <main>
+    <section id="homeView" class="view active">
+      <div class="hub-panel">
+        <div class="hub-header">
+          <h2>Selección de Zona Corporal</h2>
+          <p>Elige una extremidad o región para ingresar a su interfaz dedicada</p>
         </div>
 
-        <div class="mt-12 flex flex-col items-center">
-            <button id="connectBtn" onclick="toggleConnection()" class="group relative px-12 py-4 bg-slate-900 text-white rounded-full overflow-hidden transition-all hover:scale-105 active:scale-95 border border-blue-500/50">
-                <div class="absolute inset-0 bg-blue-600/20 group-hover:bg-blue-600/40 transition-colors"></div>
-                <div class="relative flex items-center gap-3 tech-font font-bold">
-                    <i data-lucide="bluetooth" class="w-5 h-5"></i>
-                    <span>INICIAR VINCULACIÓN</span>
+        <div class="home-stage">
+          <!-- CUERPO COMPLETO LOW-POLY FLOTANDO EN LA NADA -->
+          <div class="holo-void-container">
+            <div class="holo-void-shadow"></div>
+            <div id="fullBodyZoomWrapper" class="full-body-wrapper">
+              <svg class="full-body-svg poly-mesh" viewBox="0 0 260 520" xmlns="http://www.w3.org/2000/svg">
+                <!-- CABEZA -->
+                <g id="part-CABEZA" class="body-part-group">
+                  <polygon points="130,18 110,25 104,45 130,42" class="shade-light"/>
+                  <polygon points="130,18 150,25 156,45 130,42" class="shade-dark"/>
+                  <polygon points="104,45 106,72 118,86 130,66" class="shade-light"/>
+                  <polygon points="156,45 154,72 142,86 130,66" class="shade-dark"/>
+                  <polygon points="104,45 130,42 130,66"/>
+                  <polygon points="156,45 130,42 130,66"/>
+                  <polygon points="118,86 130,66 130,92" class="shade-light"/>
+                  <polygon points="142,86 130,66 130,92" class="shade-dark"/>
+                  <polygon points="118,86 130,92 114,108"/>
+                  <polygon points="142,86 130,92 146,108" class="shade-dark"/>
+                  <polygon points="114,108 130,92 146,108"/>
+                  <circle cx="130" cy="24" r="2.2" class="vertex-node major"/>
+                  <circle cx="118" cy="54" r="1.8" class="vertex-node"/>
+                  <circle cx="142" cy="54" r="1.8" class="vertex-node"/>
+                  <circle cx="130" cy="88" r="2.2" class="vertex-node major"/>
+                </g>
+
+                <!-- TORSO -->
+                <g id="part-TORSO" class="body-part-group">
+                  <polygon points="114,108 82,118 92,158 130,145" class="shade-light"/>
+                  <polygon points="146,108 178,118 168,158 130,145" class="shade-dark"/>
+                  <polygon points="114,108 146,108 130,145"/>
+                  <polygon points="92,158 130,145 98,205" class="shade-light"/>
+                  <polygon points="168,158 130,145 162,205" class="shade-dark"/>
+                  <polygon points="98,205 130,145 162,205"/>
+                  <polygon points="98,205 130,205 94,252" class="shade-light"/>
+                  <polygon points="162,205 130,205 166,252" class="shade-dark"/>
+                  <polygon points="94,252 130,205 130,264"/>
+                  <polygon points="166,252 130,205 130,264"/>
+                  <circle cx="106" cy="142" r="2" class="vertex-node"/>
+                  <circle cx="154" cy="142" r="2" class="vertex-node"/>
+                  <circle cx="130" cy="182" r="2.5" class="vertex-node major"/>
+                </g>
+
+                <!-- BRAZO DERECHO -->
+                <g id="part-BRAZO DERECHO" class="body-part-group">
+                  <polygon points="82,118 64,132 72,178 92,158" class="shade-light"/>
+                  <polygon points="64,132 54,182 72,178" class="shade-dark"/>
+                  <polygon points="54,182 72,178 44,234 62,238" class="shade-light"/>
+                  <polygon points="44,234 62,238 38,266 54,264" class="shade-dark"/>
+                  <circle cx="64" cy="132" r="2" class="vertex-node"/>
+                  <circle cx="62" cy="180" r="2.2" class="vertex-node major"/>
+                  <circle cx="52" cy="236" r="1.8" class="vertex-node"/>
+                </g>
+
+                <!-- BRAZO IZQUIERDO -->
+                <g id="part-BRAZO IZQUIERDO" class="body-part-group">
+                  <polygon points="178,118 196,132 188,178 168,158" class="shade-dark"/>
+                  <polygon points="196,132 206,182 188,178" class="shade-light"/>
+                  <polygon points="206,182 188,178 216,234 198,238" class="shade-dark"/>
+                  <polygon points="216,234 198,238 222,266 206,264" class="shade-light"/>
+                  <circle cx="196" cy="132" r="2" class="vertex-node"/>
+                  <circle cx="198" cy="180" r="2.2" class="vertex-node major"/>
+                  <circle cx="208" cy="236" r="1.8" class="vertex-node"/>
+                </g>
+
+                <!-- PIERNA DERECHA -->
+                <g id="part-PIERNA DERECHA" class="body-part-group">
+                  <polygon points="94,252 130,264 122,360 92,356" class="shade-light"/>
+                  <polygon points="94,252 92,356 86,305" class="shade-dark"/>
+                  <polygon points="92,356 122,360 116,462 94,462" class="shade-light"/>
+                  <polygon points="94,462 116,462 118,484 82,484" class="shade-dark"/>
+                  <circle cx="108" cy="310" r="2" class="vertex-node"/>
+                  <circle cx="107" cy="358" r="2.3" class="vertex-node major"/>
+                  <circle cx="105" cy="435" r="1.8" class="vertex-node"/>
+                </g>
+
+                <!-- PIERNA IZQUIERDA -->
+                <g id="part-PIERNA IZQUIERDA" class="body-part-group">
+                  <polygon points="166,252 130,264 138,360 168,356" class="shade-dark"/>
+                  <polygon points="166,252 168,356 174,305" class="shade-light"/>
+                  <polygon points="168,356 138,360 144,462 166,462" class="shade-dark"/>
+                  <polygon points="166,462 144,462 142,484 178,484" class="shade-light"/>
+                  <circle cx="152" cy="310" r="2" class="vertex-node"/>
+                  <circle cx="153" cy="358" r="2.3" class="vertex-node major"/>
+                  <circle cx="155" cy="435" r="1.8" class="vertex-node"/>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- BOTONES DE SELECCIÓN DE ZONA -->
+          <div class="zones-grid">
+            <div class="zone-card" onmouseenter="highlightBodyPart('BRAZO DERECHO', true)" onmouseleave="highlightBodyPart('BRAZO DERECHO', false)" onclick="openZone('BRAZO DERECHO')">
+              <span class="zone-code">01</span>
+              <div class="zone-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/>
+                  <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/>
+                  <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/>
+                  <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+                </svg>
+              </div>
+              <div class="zone-title">BRAZO DERECHO</div>
+            </div>
+
+            <div class="zone-card" onmouseenter="highlightBodyPart('BRAZO IZQUIERDO', true)" onmouseleave="highlightBodyPart('BRAZO IZQUIERDO', false)" onclick="openZone('BRAZO IZQUIERDO')">
+              <span class="zone-code">02</span>
+              <div class="zone-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transform: scaleX(-1);">
+                  <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/>
+                  <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/>
+                  <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/>
+                  <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+                </svg>
+              </div>
+              <div class="zone-title">BRAZO IZQUIERDO</div>
+            </div>
+
+            <div class="zone-card" onmouseenter="highlightBodyPart('CABEZA', true)" onmouseleave="highlightBodyPart('CABEZA', false)" onclick="openZone('CABEZA')">
+              <span class="zone-code">03</span>
+              <div class="zone-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2a8 8 0 0 0-8 8c0 3.4 2.1 6.3 5 7.4V20a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-2.6c2.9-1.1 5-4 5-7.4a8 8 0 0 0-8-8z"/>
+                  <path d="M9 10h.01M15 10h.01M9.5 14a3.5 3.5 0 0 0 5 0"/>
+                </svg>
+              </div>
+              <div class="zone-title">CABEZA</div>
+            </div>
+
+            <div class="zone-card" onmouseenter="highlightBodyPart('TORSO', true)" onmouseleave="highlightBodyPart('TORSO', false)" onclick="openZone('TORSO')">
+              <span class="zone-code">04</span>
+              <div class="zone-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2L4 6v6c0 5.5 3.8 10.7 8 12 4.2-1.3 8-6.5 8-12V6l-8-4z"/>
+                  <path d="M8 12h2l1.5-3 2 6 1.5-3h2"/>
+                </svg>
+              </div>
+              <div class="zone-title">TORSO</div>
+            </div>
+
+            <div class="zone-card" onmouseenter="highlightBodyPart('PIERNA DERECHA', true)" onmouseleave="highlightBodyPart('PIERNA DERECHA', false)" onclick="openZone('PIERNA DERECHA')">
+              <span class="zone-code">05</span>
+              <div class="zone-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 3h6l-1 9 2 8H8l1-8-1-9z"/>
+                  <path d="M8 20h8"/>
+                </svg>
+              </div>
+              <div class="zone-title">PIERNA DERECHA</div>
+            </div>
+
+            <div class="zone-card" onmouseenter="highlightBodyPart('PIERNA IZQUIERDA', true)" onmouseleave="highlightBodyPart('PIERNA IZQUIERDA', false)" onclick="openZone('PIERNA IZQUIERDA')">
+              <span class="zone-code">06</span>
+              <div class="zone-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="transform: scaleX(-1);">
+                  <path d="M9 3h6l-1 9 2 8H8l1-8-1-9z"/>
+                  <path d="M8 20h8"/>
+                </svg>
+              </div>
+              <div class="zone-title">PIERNA IZQUIERDA</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SUBPANTALLA DE ZONA ================= -->
+    <section id="zoneView" class="view">
+      <div class="zone-workspace">
+        <div class="zone-topbar">
+          <div>
+            <h2>MÓDULO SENSORIAL: <span id="selectedZoneTitle">ZONA</span></h2>
+            <span id="zoneSignalSubtitle" style="font-size: 0.78rem; color: var(--text-muted);">COLOCACIÓN DE ELECTRODOS Y LECTURA EN TIEMPO REAL ESP32</span>
+          </div>
+          <button class="btn-back" onclick="goHome()">&#9664; VOLVER AL INICIO</button>
+        </div>
+
+        <div class="zone-content-grid">
+          <!-- IZQUIERDA: MODELO POLIGONAL DE LA EXTREMIDAD Y ELECTRODOS -->
+          <div class="anatomy-card">
+            <span class="card-tag">// MAPEO TOPOGRÁFICO DE ELECTRODOS</span>
+
+            <div id="isolatedPartContainer" class="isolated-part-stage"></div>
+
+            <div class="electrodes-legend">
+              <div class="electrode-item">
+                <div class="electrode-header">
+                  <span class="dot-indicator dot-green"></span>
+                  <span>VERDE (R)</span>
                 </div>
-            </button>
-            <p class="mt-4 text-[10px] text-slate-500 tech-font uppercase tracking-widest text-center">Protocolo de seguridad OneWire DS18B20 habilitado</p>
+                <span id="descGreen" class="electrode-pos-text">Referencia / Tierra</span>
+              </div>
+
+              <div class="electrode-item">
+                <div class="electrode-header">
+                  <span class="dot-indicator dot-red"></span>
+                  <span>ROJO (R)</span>
+                </div>
+                <span id="descRed" class="electrode-pos-text">Electrodo Positivo (+)</span>
+              </div>
+
+              <div class="electrode-item">
+                <div class="electrode-header">
+                  <span class="dot-indicator dot-yellow"></span>
+                  <span>AMARILLO (L)</span>
+                </div>
+                <span id="descYellow" class="electrode-pos-text">Electrodo Negativo (-)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- DERECHA: HOJA DE ENCEFALOGRAFÍA (SOLO DATOS ESP32) -->
+          <div class="eeg-card">
+            <div class="eeg-header">
+              <div class="eeg-title-group">
+                <h3>HOJA DE ENCEFALOGRAFÍA // TELEMETRÍA ESP32</h3>
+                <span id="eegStreamStatus">ESPERANDO CONEXIÓN CON SERVIDOR...</span>
+              </div>
+              <div class="eeg-controls">
+                <button id="btnClearWave" class="btn-mini" onclick="clearWaveBuffer()">LIMPIAR HOJA</button>
+                <button id="btnToggleWave" class="btn-mini" onclick="toggleWavePause()">PAUSAR</button>
+              </div>
+            </div>
+
+            <!-- Configuración del Feed de Adafruit IO para esta extremidad -->
+            <div class="feed-bar">
+              <label for="zoneFeedInput">FEED ADAFRUIT:</label>
+              <input type="text" id="zoneFeedInput" placeholder="nexus-cabeza">
+              <button class="btn-mini" onclick="updateZoneFeedKey()">APLICAR FEED</button>
+            </div>
+
+            <div class="eeg-paper-frame">
+              <canvas id="eegCanvas"></canvas>
+            </div>
+
+            <div class="eeg-metrics">
+              <div class="metric-box">
+                <div class="metric-label">AMPLITUD ESP32</div>
+                <div id="metricAmp" class="metric-value">0.00 mV</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">VALOR RAW ADC</div>
+                <div id="metricRaw" class="metric-value">---</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">ESTADO ENLACE</div>
+                <div id="metricLink" class="metric-value" style="color: var(--red);">SIN DATOS</div>
+              </div>
+            </div>
+          </div>
         </div>
-    </main>
+      </div>
+    </section>
+  </main>
 
-    <footer class="bg-black py-4 text-center border-t border-white/10">
-        <p class="text-[10px] text-slate-500 tracking-[0.3em]">© 2026 IST VIDA NUEVA - DIVISIÓN DE INGENIERÍA</p>
-    </footer>
+  <!-- ================= PIE DE PÁGINA ================= -->
+  <footer>
+    <button class="btn-config" onclick="openConfigModal()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      CONFIGURAR SERVIDOR ADAFRUIT
+    </button>
+  </footer>
 
-    <script>
-        lucide.createIcons();
+  <!-- ================= MODAL DE CREDENCIALES ADAFRUIT IO ================= -->
+  <div id="configModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>SERVIDOR ADAFRUIT IO</h3>
+        <button class="btn-close-modal" onclick="closeConfigModal()">&times;</button>
+      </div>
 
-        // --- RELOJ ACTUALIZADO ---
-        function updateClock() {
-            const now = new Date();
-            document.getElementById('dateDisplay').textContent = now.toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
-            document.getElementById('timeDisplay').textContent = now.toLocaleTimeString('es-ES', { hour12: false });
+      <form onsubmit="saveAndTestConnection(event)">
+        <div class="form-group">
+          <label for="aioUsername">USUARIO DE ADAFRUIT IO (USERNAME)</label>
+          <input type="text" id="aioUsername" placeholder="ej. mi_usuario" required autocomplete="off">
+        </div>
+
+        <div class="form-group">
+          <label for="aioKey">CLAVE AIO (AIO KEY)</label>
+          <input type="password" id="aioKey" placeholder="aio_xxxxxxxxxxxxxxxxxxxxxxxx" required>
+        </div>
+
+        <div id="modalFeedback" class="modal-feedback"></div>
+
+        <button type="submit" id="btnConnect" class="btn-submit">CONECTAR / GUARDAR</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const ADAFRUIT_API_BASE = "https://io.adafruit.com/api/v2";
+
+    function renderElectrodeMarkers(pts) {
+      return `
+        <g>
+          <circle cx="${pts.green.x}" cy="${pts.green.y}" r="9" class="electrode-ring" stroke="#00ff88"/>
+          <circle cx="${pts.green.x}" cy="${pts.green.y}" r="5.5" fill="#00ff88" stroke="#07080d" stroke-width="1.5"/>
+          <text x="${pts.green.x + 9}" y="${pts.green.y + 3}" class="electrode-label">R (Verde)</text>
+        </g>
+        <g>
+          <circle cx="${pts.red.x}" cy="${pts.red.y}" r="9" class="electrode-ring" stroke="#ff2a55"/>
+          <circle cx="${pts.red.x}" cy="${pts.red.y}" r="5.5" fill="#ff2a55" stroke="#07080d" stroke-width="1.5"/>
+          <text x="${pts.red.x + 9}" y="${pts.red.y + 3}" class="electrode-label">R (Rojo)</text>
+        </g>
+        <g>
+          <circle cx="${pts.yellow.x}" cy="${pts.yellow.y}" r="9" class="electrode-ring" stroke="#ffe600"/>
+          <circle cx="${pts.yellow.x}" cy="${pts.yellow.y}" r="5.5" fill="#ffe600" stroke="#07080d" stroke-width="1.5"/>
+          <text x="${pts.yellow.x + 9}" y="${pts.yellow.y + 3}" class="electrode-label">L (Amarillo)</text>
+        </g>
+      `;
+    }
+
+    const ZONES_DATA = {
+      "CABEZA": {
+        defaultFeed: "nexus-cabeza",
+        zoomTransform: "scale(2.7) translate(0px, 145px)",
+        subtitle: "ELECTROENCEFALOGRAFÍA (EEG) // CORTEZA FRONTAL Y MASTOIDES",
+        electrodes: {
+          green:  { x: 184, y: 146, label: "Mastoides Der. (Ref)" },
+          red:    { x: 158, y: 74,  label: "Frontal Fp2 (+)" },
+          yellow: { x: 102, y: 74,  label: "Frontal Fp1 (-)" }
+        },
+        getSvg: function() {
+          return `
+            <svg class="poly-mesh" viewBox="0 0 260 240" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="130,22 98,32 84,62 112,56" class="shade-light"/>
+              <polygon points="130,22 162,32 176,62 148,56" class="shade-dark"/>
+              <polygon points="130,22 112,56 148,56"/>
+              <polygon points="84,62 82,102 104,96 112,56" class="shade-light"/>
+              <polygon points="176,62 178,102 156,96 148,56" class="shade-dark"/>
+              <polygon points="112,56 148,56 130,96"/>
+              <polygon points="112,56 104,96 130,96" class="shade-light"/>
+              <polygon points="148,56 156,96 130,96" class="shade-dark"/>
+              <polygon points="82,94 72,112 84,132 88,112" class="shade-dark"/>
+              <polygon points="178,94 188,112 176,132 172,112" class="shade-dark"/>
+              <polygon points="82,102 92,154 114,136 104,96" class="shade-light"/>
+              <polygon points="178,102 168,154 146,136 156,96" class="shade-dark"/>
+              <polygon points="104,96 130,96 114,136"/>
+              <polygon points="156,96 130,96 146,136"/>
+              <polygon points="114,136 130,96 146,136" class="shade-light"/>
+              <polygon points="92,154 114,136 130,186" class="shade-light"/>
+              <polygon points="168,154 146,136 130,186" class="shade-dark"/>
+              <polygon points="114,136 146,136 130,186"/>
+              <polygon points="104,168 130,186 100,214" class="shade-light"/>
+              <polygon points="156,168 130,186 160,214" class="shade-dark"/>
+              <polygon points="100,214 130,186 160,214"/>
+              <circle cx="130" cy="36" r="2.8" class="vertex-node major"/>
+              <circle cx="112" cy="56" r="2" class="vertex-node"/>
+              <circle cx="148" cy="56" r="2" class="vertex-node"/>
+              <circle cx="130" cy="96" r="2.5" class="vertex-node major"/>
+              <circle cx="114" cy="136" r="2" class="vertex-node"/>
+              <circle cx="146" cy="136" r="2" class="vertex-node"/>
+              <circle cx="130" cy="176" r="2.5" class="vertex-node major"/>
+              ${renderElectrodeMarkers(this.electrodes)}
+            </svg>
+          `;
         }
-        setInterval(updateClock, 1000);
-        updateClock();
+      },
 
-        // --- LÓGICA DE GRÁFICOS (OSCILOSCOPIO) ---
-        const charts = {};
-        function initCharts() {
-            sensors.forEach(s => {
-                const ctx = document.getElementById(`chart${s.id}`).getContext('2d');
-                charts[s.id] = new Chart(ctx, {
-                    type: 'line',
-                    data: {
-                        labels: Array(20).fill(''),
-                        datasets: [{
-                            data: Array(20).fill(null),
-                            borderColor: s.color === 'blue' ? '#3b82f6' : '#ef4444',
-                            borderWidth: 2,
-                            pointRadius: 0,
-                            tension: 0.4,
-                            fill: true,
-                            backgroundColor: s.color === 'blue' ? 'rgba(59, 130, 246, 0.1)' : 'rgba(239, 68, 68, 0.1)'
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: { legend: { display: false } },
-                        scales: {
-                            x: { display: false },
-                            y: { 
-                                grid: { color: 'rgba(255,255,255,0.05)' },
-                                ticks: { color: 'rgba(255,255,255,0.3)', font: { size: 8 } }
-                            }
-                        }
-                    }
-                });
-            });
+      "TORSO": {
+        defaultFeed: "nexus-torso",
+        zoomTransform: "scale(2.5) translate(0px, 45px)",
+        subtitle: "ELECTROCARDIOGRAFÍA / EMG TORÁCICO // PECTORAL Y COSTAL",
+        electrodes: {
+          green:  { x: 168, y: 178, label: "Costal Inferior Der." },
+          red:    { x: 96,  y: 78,  label: "Subclavicular Der. (+)" },
+          yellow: { x: 164, y: 78,  label: "Subclavicular Izq. (-)" }
+        },
+        getSvg: function() {
+          return `
+            <svg class="poly-mesh" viewBox="0 0 260 240" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="104,24 156,24 130,52" class="shade-light"/>
+              <polygon points="104,24 58,44 82,96 130,52" class="shade-light"/>
+              <polygon points="156,24 202,44 178,96 130,52" class="shade-dark"/>
+              <polygon points="82,96 130,52 130,112" class="shade-light"/>
+              <polygon points="178,96 130,52 130,112" class="shade-dark"/>
+              <polygon points="82,96 130,112 90,156"/>
+              <polygon points="178,96 130,112 170,156" class="shade-dark"/>
+              <polygon points="90,156 130,112 130,168" class="shade-light"/>
+              <polygon points="170,156 130,112 130,168" class="shade-dark"/>
+              <polygon points="90,156 130,168 84,206" class="shade-light"/>
+              <polygon points="170,156 130,168 176,206" class="shade-dark"/>
+              <polygon points="84,206 130,168 130,218"/>
+              <polygon points="176,206 130,168 130,218"/>
+              <circle cx="130" cy="52" r="2.8" class="vertex-node major"/>
+              <circle cx="96" cy="96" r="2.2" class="vertex-node"/>
+              <circle cx="164" cy="96" r="2.2" class="vertex-node"/>
+              <circle cx="130" cy="112" r="2.5" class="vertex-node major"/>
+              <circle cx="130" cy="168" r="2.5" class="vertex-node major"/>
+              ${renderElectrodeMarkers(this.electrodes)}
+            </svg>
+          `;
         }
-        initCharts();
+      },
 
-        function updateChartData(id, value) {
-            const chart = charts[id];
-            chart.data.datasets[0].data.push(value);
-            chart.data.datasets[0].data.shift();
-            chart.update('none');
+      "BRAZO DERECHO": {
+        defaultFeed: "nexus-brazo-der",
+        zoomTransform: "scale(2.6) translate(62px, 32px)",
+        subtitle: "ELECTROMIOGRAFÍA (EMG) // BÍCEPS Y ANTEBRAZO DERECHO",
+        electrodes: {
+          green:  { x: 102, y: 176, label: "Apófisis Estiloides (Ref)" },
+          red:    { x: 136, y: 76,  label: "Vientre Bíceps Prox. (+)" },
+          yellow: { x: 122, y: 118, label: "Bíceps Distal (-)" }
+        },
+        getSvg: function() {
+          return `
+            <svg class="poly-mesh" viewBox="0 0 260 240" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="148,22 174,38 158,84 128,68" class="shade-light"/>
+              <polygon points="148,22 128,68 122,42" class="shade-dark"/>
+              <polygon points="128,68 158,84 142,126 114,112" class="shade-light"/>
+              <polygon points="114,112 142,126 118,176 96,164" class="shade-dark"/>
+              <polygon points="96,164 118,176 98,214 78,204" class="shade-light"/>
+              <polygon points="78,204 98,214 82,226 68,216" class="shade-dark"/>
+              <circle cx="152" cy="48" r="2.5" class="vertex-node major"/>
+              <circle cx="128" cy="118" r="2.5" class="vertex-node major"/>
+              <circle cx="106" cy="170" r="2" class="vertex-node"/>
+              ${renderElectrodeMarkers(this.electrodes)}
+            </svg>
+          `;
+        }
+      },
+
+      "BRAZO IZQUIERDO": {
+        defaultFeed: "nexus-brazo-izq",
+        zoomTransform: "scale(2.6) translate(-62px, 32px)",
+        subtitle: "ELECTROMIOGRAFÍA (EMG) // BÍCEPS Y ANTEBRAZO IZQUIERDO",
+        electrodes: {
+          green:  { x: 158, y: 176, label: "Apófisis Estiloides (Ref)" },
+          red:    { x: 124, y: 76,  label: "Vientre Bíceps Prox. (+)" },
+          yellow: { x: 138, y: 118, label: "Bíceps Distal (-)" }
+        },
+        getSvg: function() {
+          return `
+            <svg class="poly-mesh" viewBox="0 0 260 240" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="112,22 86,38 102,84 132,68" class="shade-dark"/>
+              <polygon points="112,22 132,68 138,42" class="shade-light"/>
+              <polygon points="132,68 102,84 118,126 146,112" class="shade-dark"/>
+              <polygon points="146,112 118,126 142,176 164,164" class="shade-light"/>
+              <polygon points="164,164 142,176 162,214 182,204" class="shade-dark"/>
+              <polygon points="182,204 162,214 178,226 192,216" class="shade-light"/>
+              <circle cx="108" cy="48" r="2.5" class="vertex-node major"/>
+              <circle cx="132" cy="118" r="2.5" class="vertex-node major"/>
+              <circle cx="154" cy="170" r="2" class="vertex-node"/>
+              ${renderElectrodeMarkers(this.electrodes)}
+            </svg>
+          `;
+        }
+      },
+
+      "PIERNA DERECHA": {
+        defaultFeed: "nexus-pierna-der",
+        zoomTransform: "scale(2.4) translate(24px, -95px)",
+        subtitle: "ELECTROMIOGRAFÍA (EMG) // CUÁDRICEPS Y TIBIAL DERECHO",
+        electrodes: {
+          green:  { x: 128, y: 122, label: "Rótula / Cóndilo (Ref)" },
+          red:    { x: 124, y: 54,  label: "Recto Femoral Sup. (+)" },
+          yellow: { x: 126, y: 92,  label: "Vasto Medial Inf. (-)" }
+        },
+        getSvg: function() {
+          return `
+            <svg class="poly-mesh" viewBox="0 0 260 240" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="104,18 154,24 146,76 102,72" class="shade-light"/>
+              <polygon points="102,72 146,76 142,122 108,122" class="shade-dark"/>
+              <polygon points="108,122 142,122 138,166 112,166" class="shade-light"/>
+              <polygon points="112,166 138,166 136,204 114,204" class="shade-dark"/>
+              <polygon points="114,204 136,204 142,224 94,224" class="shade-light"/>
+              <circle cx="128" cy="52" r="2.4" class="vertex-node"/>
+              <circle cx="125" cy="122" r="2.8" class="vertex-node major"/>
+              <circle cx="125" cy="184" r="2" class="vertex-node"/>
+              ${renderElectrodeMarkers(this.electrodes)}
+            </svg>
+          `;
+        }
+      },
+
+      "PIERNA IZQUIERDA": {
+        defaultFeed: "nexus-pierna-izq",
+        zoomTransform: "scale(2.4) translate(-24px, -95px)",
+        subtitle: "ELECTROMIOGRAFÍA (EMG) // CUÁDRICEPS Y TIBIAL IZQUIERDO",
+        electrodes: {
+          green:  { x: 132, y: 122, label: "Rótula / Cóndilo (Ref)" },
+          red:    { x: 136, y: 54,  label: "Recto Femoral Sup. (+)" },
+          yellow: { x: 134, y: 92,  label: "Vasto Medial Inf. (-)" }
+        },
+        getSvg: function() {
+          return `
+            <svg class="poly-mesh" viewBox="0 0 260 240" xmlns="http://www.w3.org/2000/svg">
+              <polygon points="156,18 106,24 114,76 158,72" class="shade-dark"/>
+              <polygon points="158,72 114,76 118,122 152,122" class="shade-light"/>
+              <polygon points="152,122 118,122 122,166 148,166" class="shade-dark"/>
+              <polygon points="148,166 122,166 124,204 146,204" class="shade-light"/>
+              <polygon points="146,204 124,204 118,224 166,224" class="shade-dark"/>
+              <circle cx="132" cy="52" r="2.4" class="vertex-node"/>
+              <circle cx="135" cy="122" r="2.8" class="vertex-node major"/>
+              <circle cx="135" cy="184" r="2" class="vertex-node"/>
+              ${renderElectrodeMarkers(this.electrodes)}
+            </svg>
+          `;
+        }
+      }
+    };
+
+    let currentZoneKey = "CABEZA";
+    let isZooming = false;
+    let isServerConnected = false;
+    let pollingInterval = null;
+    let lastDataId = null;
+
+    // Cola de muestras reales recibidas desde el ESP32
+    let incomingQueue = [];
+    const BUFFER_SIZE = 200;
+    let waveBuffer = new Array(BUFFER_SIZE).fill(0);
+    let wavePaused = false;
+
+    function highlightBodyPart(zoneName, active) {
+      const part = document.getElementById(`part-${zoneName}`);
+      if (part) {
+        if (active) part.classList.add("highlighted");
+        else part.classList.remove("highlighted");
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedUser = localStorage.getItem("aio_username");
+      const savedKey = localStorage.getItem("aio_key");
+
+      if (savedUser && savedKey) {
+        document.getElementById("aioUsername").value = savedUser;
+        document.getElementById("aioKey").value = savedKey;
+        verifyAdafruitCredentials(savedUser, savedKey);
+      }
+
+      initEegCanvas();
+    });
+
+    function getSavedFeedForZone(zoneName) {
+      return localStorage.getItem(`feed_${zoneName}`) || ZONES_DATA[zoneName].defaultFeed;
+    }
+
+    function updateZoneFeedKey() {
+      const val = document.getElementById("zoneFeedInput").value.trim();
+      if (!val) return;
+      localStorage.setItem(`feed_${currentZoneKey}`, val);
+      lastDataId = null;
+      clearWaveBuffer();
+      fetchEsp32Data();
+    }
+
+    function openZone(zoneName) {
+      if (isZooming) return;
+      isZooming = true;
+      currentZoneKey = zoneName;
+
+      const config = ZONES_DATA[zoneName];
+      const zoomWrapper = document.getElementById("fullBodyZoomWrapper");
+
+      highlightBodyPart(zoneName, true);
+      if (zoomWrapper && config) {
+        zoomWrapper.style.transform = config.zoomTransform;
+      }
+
+      setTimeout(() => {
+        document.getElementById("selectedZoneTitle").textContent = zoneName;
+        document.getElementById("zoneSignalSubtitle").textContent = config.subtitle;
+        document.getElementById("isolatedPartContainer").innerHTML = config.getSvg();
+
+        document.getElementById("descGreen").textContent = config.electrodes.green.label;
+        document.getElementById("descRed").textContent = config.electrodes.red.label;
+        document.getElementById("descYellow").textContent = config.electrodes.yellow.label;
+
+        document.getElementById("zoneFeedInput").value = getSavedFeedForZone(zoneName);
+
+        document.getElementById("homeView").classList.remove("active");
+        document.getElementById("zoneView").classList.add("active");
+
+        if (zoomWrapper) zoomWrapper.style.transform = "scale(1) translate(0px, 0px)";
+        highlightBodyPart(zoneName, false);
+        isZooming = false;
+
+        lastDataId = null;
+        clearWaveBuffer();
+        resizeEegCanvas();
+        startEsp32Polling();
+      }, 650);
+    }
+
+    function goHome() {
+      stopEsp32Polling();
+      document.getElementById("zoneView").classList.remove("active");
+      document.getElementById("homeView").classList.add("active");
+    }
+
+    /* ================= LECTURA DE TELEMETRÍA REAL DESDE ADAFRUIT IO (ESP32) ================= */
+    function startEsp32Polling() {
+      stopEsp32Polling();
+      fetchEsp32Data();
+      // Consulta cada 1000 ms (60 req/min, seguro dentro del límite gratuito de Adafruit IO)
+      pollingInterval = setInterval(fetchEsp32Data, 1000);
+    }
+
+    function stopEsp32Polling() {
+      if (pollingInterval) {
+        clearInterval(pollingInterval);
+        pollingInterval = null;
+      }
+    }
+
+    async function fetchEsp32Data() {
+      const username = localStorage.getItem("aio_username");
+      const aioKey = localStorage.getItem("aio_key");
+      const feedKey = getSavedFeedForZone(currentZoneKey);
+      const statusEl = document.getElementById("eegStreamStatus");
+      const linkEl = document.getElementById("metricLink");
+
+      if (!username || !aioKey) {
+        statusEl.textContent = "SIN CREDENCIALES // CONFIGURA SERVIDOR ADAFRUIT";
+        statusEl.style.color = "var(--red)";
+        linkEl.textContent = "DESCONECTADO";
+        linkEl.style.color = "var(--red)";
+        return;
+      }
+
+      try {
+        const url = `${ADAFRUIT_API_BASE}/${encodeURIComponent(username)}/feeds/${encodeURIComponent(feedKey)}/data/last`;
+        const response = await fetch(url, {
+          method: "GET",
+          headers: { "X-AIO-Key": aioKey }
+        });
+
+        if (!response.ok) {
+          statusEl.textContent = `FEED "${feedKey}" NO ENCONTRADO O SIN DATOS DEL ESP32`;
+          statusEl.style.color = "var(--yellow)";
+          linkEl.textContent = "ESPERANDO FEED";
+          linkEl.style.color = "var(--yellow)";
+          return;
         }
 
-        // --- BLUETOOTH CORE (Manteniendo tu lógica original) ---
-        const serviceUuid = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
-        const characteristicUuid = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
-        let bluetoothDevice;
+        const data = await response.json();
+        updateConnectionBadge(true);
 
-        async function toggleConnection() {
-            if (bluetoothDevice && bluetoothDevice.gatt.connected) {
-                bluetoothDevice.gatt.disconnect();
-            } else {
-                try {
-                    document.getElementById('connectBtn').innerText = "BUSCANDO...";
-                    bluetoothDevice = await navigator.bluetooth.requestDevice({
-                        filters: [{ name: 'TUVN_Termometros' }],
-                        optionalServices: [serviceUuid]
-                    });
-                    const server = await bluetoothDevice.gatt.connect();
-                    const service = await server.getPrimaryService(serviceUuid);
-                    const char = await service.getCharacteristic(characteristicUuid);
-                    
-                    await char.startNotifications();
-                    char.addEventListener('characteristicvaluechanged', (e) => {
-                        const decoder = new TextDecoder('utf-8');
-                        const data = JSON.parse(decoder.decode(e.target.value));
-                        
-                        // Actualizar UI y Gráficos
-                        [1,2,3,4].forEach(i => {
-                            const val = data[`s${i}`];
-                            if(val !== undefined) {
-                                document.getElementById(`val${i}`).innerText = val.toFixed(1);
-                                updateChartData(i, val);
-                            }
-                        });
-                        
-                        // Feedback visual de recepción
-                        document.getElementById('staticDot').classList.add('animate-pulse');
-                    });
-                    
-                    updateUI(true);
-                } catch (err) {
-                    console.error(err);
-                    updateUI(false);
-                }
-            }
+        // Verificar si el dato es nuevo (evita repetir el mismo paquete si el ESP32 está apagado)
+        if (data && data.id && data.id !== lastDataId) {
+          lastDataId = data.id;
+          processEsp32Payload(data.value);
+
+          statusEl.textContent = `RECIBIENDO DATOS EN VIVO DEL ESP32 // FEED: ${feedKey}`;
+          statusEl.style.color = "var(--green)";
+          linkEl.textContent = "ESP32 ACTIVO";
+          linkEl.style.color = "var(--green)";
+        } else {
+          statusEl.textContent = `CONECTADO // ESPERANDO NUEVO PAQUETE DEL ESP32 (${feedKey})...`;
+          statusEl.style.color = "var(--cyan)";
+        }
+      } catch (err) {
+        statusEl.textContent = "ERROR DE RED AL CONSULTAR ADAFRUIT IO";
+        statusEl.style.color = "var(--red)";
+        linkEl.textContent = "ERROR RED";
+        linkEl.style.color = "var(--red)";
+      }
+    }
+
+    // Convierte lecturas ADC del ESP32 (0 a 4095) o paquetes CSV (ej: "2048,2100,1990...") a deflexión en pantalla
+    function processEsp32Payload(rawValue) {
+      if (rawValue === null || rawValue === undefined) return;
+
+      const parts = String(rawValue)
+        .split(",")
+        .map(v => parseFloat(v.trim()))
+        .filter(v => !isNaN(v));
+
+      if (parts.length === 0) return;
+
+      parts.forEach(adcVal => {
+        // ESP32 ADC 12-bit: 0..4095 (punto medio sin señal = 2048 -> 1.65V)
+        // Si el ESP32 envía voltaje directo (-1.65 a +1.65) o ADC (0..4095), se adapta automáticamente:
+        let centeredMv = 0;
+        if (adcVal >= 0 && adcVal <= 4095 && Math.abs(adcVal) > 10) {
+          centeredMv = ((adcVal - 2048) / 2048) * 1650; // en mV
+        } else {
+          centeredMv = adcVal; // Ya viene calibrado en mV desde el ESP32
         }
 
-        function updateUI(connected) {
-            const btn = document.getElementById('connectBtn');
-            const status = document.getElementById('statusText');
-            const dot = document.getElementById('staticDot');
-            
-            if(connected) {
-                btn.innerHTML = 'DESCONECTAR';
-                status.innerText = "ONLINE";
-                status.className = "text-xs font-bold tech-font text-emerald-400 uppercase";
-                dot.className = "h-3 w-3 rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981]";
-            } else {
-                btn.innerHTML = 'INICIAR VINCULACIÓN';
-                status.innerText = "OFFLINE";
-                status.className = "text-xs font-bold tech-font text-red-500 uppercase";
-                dot.className = "h-3 w-3 rounded-full bg-red-600 shadow-[0_0_10px_#ef4444]";
-                [1,2,3,4].forEach(i => document.getElementById(`val${i}`).innerText = "--");
-            }
+        // Escalar a píxeles del canvas (limitar dentro de +/- 115 px)
+        const pxOffset = Math.max(-115, Math.min(115, -(centeredMv / 1650) * 110));
+        incomingQueue.push({ px: pxOffset, mv: centeredMv, raw: adcVal });
+      });
+    }
+
+    /* ================= MOTOR GRÁFICO DE LA HOJA DE ENCEFALOGRAFÍA ================= */
+    let eegCanvas, eegCtx;
+
+    function initEegCanvas() {
+      eegCanvas = document.getElementById("eegCanvas");
+      eegCtx = eegCanvas.getContext("2d");
+      window.addEventListener("resize", resizeEegCanvas);
+      resizeEegCanvas();
+      startRenderLoop();
+    }
+
+    function resizeEegCanvas() {
+      if (!eegCanvas) return;
+      const rect = eegCanvas.parentElement.getBoundingClientRect();
+      eegCanvas.width = rect.width || 560;
+      eegCanvas.height = rect.height || 270;
+    }
+
+    function clearWaveBuffer() {
+      waveBuffer = new Array(BUFFER_SIZE).fill(0);
+      incomingQueue = [];
+      document.getElementById("metricAmp").textContent = "0.00 mV";
+      document.getElementById("metricRaw").textContent = "---";
+    }
+
+    function toggleWavePause() {
+      wavePaused = !wavePaused;
+      document.getElementById("btnToggleWave").textContent = wavePaused ? "REANUDAR" : "PAUSAR";
+    }
+
+    function drawEegPaperGrid(w, h) {
+      eegCtx.fillStyle = "#050a12";
+      eegCtx.fillRect(0, 0, w, h);
+
+      // Subdivisión fina (10px)
+      eegCtx.strokeStyle = "rgba(0, 243, 255, 0.06)";
+      eegCtx.lineWidth = 1;
+      eegCtx.beginPath();
+      for (let x = 0; x < w; x += 10) {
+        eegCtx.moveTo(x, 0);
+        eegCtx.lineTo(x, h);
+      }
+      for (let y = 0; y < h; y += 10) {
+        eegCtx.moveTo(0, y);
+        eegCtx.lineTo(w, y);
+      }
+      eegCtx.stroke();
+
+      // Cuadrícula mayor (50px)
+      eegCtx.strokeStyle = "rgba(0, 243, 255, 0.18)";
+      eegCtx.beginPath();
+      for (let x = 0; x < w; x += 50) {
+        eegCtx.moveTo(x, 0);
+        eegCtx.lineTo(x, h);
+      }
+      for (let y = 0; y < h; y += 50) {
+        eegCtx.moveTo(0, y);
+        eegCtx.lineTo(w, y);
+      }
+      eegCtx.stroke();
+
+      // Línea base isoeléctrica (0 mV)
+      eegCtx.strokeStyle = "rgba(255, 0, 255, 0.25)";
+      eegCtx.setLineDash([4, 4]);
+      eegCtx.beginPath();
+      eegCtx.moveTo(0, h / 2);
+      eegCtx.lineTo(w, h / 2);
+      eegCtx.stroke();
+      eegCtx.setLineDash([]);
+    }
+
+    function startRenderLoop() {
+      function render() {
+        const w = eegCanvas.width;
+        const h = eegCanvas.height;
+
+        if (!wavePaused) {
+          // Solo avanza el trazo cuando hay datos reales del ESP32 en la cola
+          if (incomingQueue.length > 0) {
+            const sample = incomingQueue.shift();
+            waveBuffer.push(sample.px);
+            if (waveBuffer.length > BUFFER_SIZE) waveBuffer.shift();
+
+            document.getElementById("metricAmp").textContent = `${sample.mv.toFixed(2)} mV`;
+            document.getElementById("metricRaw").textContent = Math.round(sample.raw);
+          }
         }
-    </script>
+
+        drawEegPaperGrid(w, h);
+
+        const stepX = w / (waveBuffer.length - 1);
+        const midY = h / 2;
+
+        eegCtx.save();
+        eegCtx.strokeStyle = "#00ff88";
+        eegCtx.lineWidth = 2;
+        eegCtx.shadowColor = "#00ff88";
+        eegCtx.shadowBlur = 8;
+        eegCtx.beginPath();
+
+        for (let i = 0; i < waveBuffer.length; i++) {
+          const x = i * stepX;
+          const y = midY + waveBuffer[i];
+          if (i === 0) eegCtx.moveTo(x, y);
+          else eegCtx.lineTo(x, y);
+        }
+        eegCtx.stroke();
+
+        // Plumilla al final del trazo
+        const lastX = (waveBuffer.length - 1) * stepX;
+        const lastY = midY + waveBuffer[waveBuffer.length - 1];
+        eegCtx.fillStyle = "#ffffff";
+        eegCtx.beginPath();
+        eegCtx.arc(lastX, lastY, 3.5, 0, Math.PI * 2);
+        eegCtx.fill();
+        eegCtx.restore();
+
+        eegCtx.fillStyle = "rgba(127, 142, 163, 0.85)";
+        eegCtx.font = "10px 'JetBrains Mono', monospace";
+        eegCtx.fillText("ENTRADA REAL ESP32 // CH1 [ROJO(R) - AMARILLO(L)] | REF: VERDE(R)", 10, 16);
+
+        requestAnimationFrame(render);
+      }
+      render();
+    }
+
+    /* ================= MODAL Y CREDENCIALES ADAFRUIT IO ================= */
+    function openConfigModal() {
+      document.getElementById("modalFeedback").textContent = "";
+      document.getElementById("configModal").classList.add("open");
+    }
+
+    function closeConfigModal() {
+      document.getElementById("configModal").classList.remove("open");
+    }
+
+    async function saveAndTestConnection(event) {
+      event.preventDefault();
+      const username = document.getElementById("aioUsername").value.trim();
+      const aioKey = document.getElementById("aioKey").value.trim();
+      const btn = document.getElementById("btnConnect");
+      const feedback = document.getElementById("modalFeedback");
+
+      btn.disabled = true;
+      btn.textContent = "VERIFICANDO...";
+      feedback.style.color = "var(--cyan)";
+      feedback.textContent = "Validando credenciales con Adafruit IO...";
+
+      const isValid = await verifyAdafruitCredentials(username, aioKey);
+
+      btn.disabled = false;
+      btn.textContent = "CONECTAR / GUARDAR";
+
+      if (isValid) {
+        localStorage.setItem("aio_username", username);
+        localStorage.setItem("aio_key", aioKey);
+        feedback.style.color = "var(--green)";
+        feedback.textContent = "✓ Conexión exitosa. Credenciales guardadas.";
+        setTimeout(closeConfigModal, 800);
+      } else {
+        feedback.style.color = "var(--red)";
+        feedback.textContent = "✕ Error: Usuario o AIO Key inválidos.";
+      }
+    }
+
+    async function verifyAdafruitCredentials(username, aioKey) {
+      try {
+        const response = await fetch(`${ADAFRUIT_API_BASE}/${encodeURIComponent(username)}`, {
+          method: "GET",
+          headers: { "X-AIO-Key": aioKey }
+        });
+
+        const connected = response.ok;
+        updateConnectionBadge(connected);
+        return connected;
+      } catch (error) {
+        updateConnectionBadge(false);
+        return false;
+      }
+    }
+
+    function updateConnectionBadge(connected) {
+      isServerConnected = connected;
+      const badge = document.getElementById("connectionBadge");
+      const text = document.getElementById("connectionText");
+
+      if (connected) {
+        badge.classList.add("connected");
+        text.textContent = "CONECTADO";
+      } else {
+        badge.classList.remove("connected");
+        text.textContent = "DESCONECTADO";
+      }
+    }
+  </script>
 </body>
 </html>
